@@ -9,3 +9,11 @@ Name: **MARK JAMES GAPI**  |  GitHub: **mj0697678-bit**  |  Role: **Backend Deve
 
 # ALAKsan
 **ALAKsan** is an online liquor marketplace that connects customers with authorized liquor sellers. It provides a convenient platform for browsing, buying, and selling alcoholic beverages, featuring product listings, inventory management, order processing, and secure transactions, with an emphasis on responsible alcohol retailing and verification.
+
+## Setup
+
+1. Install Node.js LTS from [nodejs.org](https://nodejs.org/).
+2. Copy `.env.example` to `.env` on your own computer.
+3. Run `npm install` in the project folder.
+4. Start the app with `npm start`.
+5. Open http://localhost:3000 in your browser.
