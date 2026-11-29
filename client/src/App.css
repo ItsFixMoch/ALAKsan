@@ -1,0 +1,79 @@
+.homepage {
+  position: relative;
+  display: grid;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  place-items: center;
+  padding: 24px;
+  isolation: isolate;
+  background:
+    radial-gradient(ellipse at 50% 44%, rgba(181, 135, 61, 0.13), transparent 38%),
+    linear-gradient(145deg, #171a17, #101210 70%);
+  text-align: center;
+}
+
+.homepage::before {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: min(74vw, 560px);
+  aspect-ratio: 1;
+  border: 1px solid rgba(210, 170, 99, 0.12);
+  border-radius: 50%;
+  content: "";
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+.welcome-container {
+  width: min(100%, 620px);
+  padding: 48px 24px;
+}
+
+.brand-mark {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  margin: 0 auto 24px;
+  place-items: center;
+  border: 1px solid rgba(215, 176, 105, 0.7);
+  border-radius: 50%;
+  color: #d7b069;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 21px;
+  font-style: italic;
+}
+
+.welcome-container h1 {
+  margin: 0;
+  color: #e4c27e;
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: clamp(56px, 11vw, 88px);
+  font-weight: 400;
+  letter-spacing: -0.055em;
+  line-height: 1.05;
+}
+
+.gold-rule {
+  display: block;
+  width: 42px;
+  height: 1px;
+  margin: 24px auto 20px;
+  background: #c9a15b;
+}
+
+.welcome-container p {
+  max-width: 430px;
+  margin: 0 auto;
+  color: #c0c1b9;
+  font-size: clamp(15px, 2.5vw, 17px);
+  line-height: 1.75;
+}
+
+@media (max-width: 480px) {
+  .welcome-container {
+    padding: 40px 8px;
+  }
+}
