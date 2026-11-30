@@ -1,6 +1,6 @@
 # ALAKsan: Project Context
 
-> **Read this first.** It is the single source of truth for the plan, decisions, stack, and conventions.
+> **Read this first.** It is the single source of truth for the plan, decisions, stack, and conventions. Implementation status for the current branch is in section 17.
 > If code and this file disagree, ask the team lead, then update this file. Don't silently diverge.
 > Sections marked **OPEN** are not decided yet. Don't assume an answer, ask.
 
@@ -62,16 +62,21 @@ ALAKsan/
 │     └─ vercel.json                crons, headers
 ├─ packages/
 │  ├─ api/                          Nest.js source (@alaksan/api)
+│  │  ├─ jest.config.js
+│  │  ├─ test/                      Jest specs (*.spec.ts)
 │  │  └─ src/
-│  │     ├─ index.ts                exports AppModule
-│  │     ├─ main.ts                 local standalone debug only (listen)
+│  │     ├─ index.ts                exports AppModule + getNestServer()
+│  │     ├─ server.ts               serverless Nest bootstrap used by the catch-all
+│  │     ├─ main.ts                 local standalone debug only (listen on :4000)
 │  │     ├─ app.module.ts
-│  │     ├─ common/                 guards (AuthGuard, AdminGuard), decorators
-│  │     ├─ modules/                health, cron, quotations, ... (one folder per module)
-│  │     └─ lib/                    supabase.ts, mailer.ts, (pdf, push later)
+│  │     ├─ common/                 guards (AuthGuard, AdminGuard, CronSecretGuard), decorators, tokens.ts
+│  │     ├─ modules/                health, cron, ... (one folder per module)
+│  │     └─ lib/                    lib.module.ts, supabase.service.ts, mailer.service.ts, env.ts
 │  └─ shared/                       (@alaksan/shared) pure TS
+│     ├─ vitest.config.ts
 │     └─ src/calc/                  money.ts, pricing.ts, installment.ts (+ *.test.ts)
-├─ supabase/                        migrations/ (created by the Supabase CLI)
+├─ supabase/                        migrations/ (starter schema committed)
+├─ client/                          LEGACY Vite prototype; port into apps/web, then delete
 ├─ .env  .env.example  .gitignore
 ├─ package.json  tsconfig.base.json  context.md  README.md
 ```
@@ -82,6 +87,8 @@ Rules:
 - `packages/shared` may only import packages installed in its own or the root `package.json` (for example `date-fns`).
 - `packages/api` is server only. **Never import `@alaksan/api` from client components.**
 - Only `NEXT_PUBLIC_*` variables reach the browser. Never expose `SUPABASE_SERVICE_ROLE_KEY`.
+- `apps/web` owns the only Next.js app; `client/` is the old Vite prototype and must not receive new work.
+- `supabase/migrations` is the only place schema changes live. Apply them with the Supabase CLI or the SQL editor.
 - Every injected Nest provider must work under Next's compiler (see the DI spike in Iteration 0). If decorator metadata is unreliable, use explicit `@Inject(Token)` or build `packages/api` with `tsc`.
 
 ---
@@ -297,6 +304,8 @@ Known limits: browser-side liveness can be spoofed (video replay), and there is 
 
 ## 8. Data model (overview)
 
+> **Implemented so far:** `supabase/migrations/20260101000000_init.sql` creates `settings` (seeded), `profiles` (+ new-user trigger, 18+ check, RLS) and the four storage buckets. Every other table below lands in Iteration 1.
+
 **Users and verification**
 
 - `profiles`: id, full_name, birthdate, phone, role, kyc_status, avatar, voucher_claimed
@@ -430,10 +439,12 @@ Production: set the same variables in Vercel → Settings → Environment Variab
 ## 12. Local development and deployment
 
 ```powershell
-npm install
+npm install        # installs every workspace from the repo root
 npm run dev        # Next.js on :3000, Nest served at /api (one process)
+npm run api:dev    # Nest alone on :4000 (ts-node, backend debugging only)
 npm test           # Vitest (packages/shared) + Jest (packages/api)
-npm run build      # next build (apps/web)
+npm run typecheck  # strict tsc for shared, api and web
+npm run build      # next build (apps/web) + Serwist service worker
 npm run start      # production server, use this to test the PWA
 ```
 
@@ -465,7 +476,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 | 9    | PWA polish                | Offline sync, push notifications, install prompt, update prompt                                                                                                             |
 | 10   | Hardening                 | RLS audit, rate limits, testing, deployment review                                                                                                                          |
 
-**Status:** stack changed to Next.js + Nest.js (TypeScript). Iteration 0 must be redone for the new stack. Next is Iteration 0, then Iteration 1.
+**Status:** stack changed to Next.js + Nest.js (TypeScript). Iteration 0 setup is implemented on branch `feature/0-backend-setup` — see section 17 for exactly what exists and what is verified. Iteration 1 (full schema + auth + route guards) is next.
 
 ---
 
@@ -490,6 +501,9 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 | Email          | Gmail SMTP with a dedicated account and App Password                                                                                                                                  |
 | Notifications  | Email + web push + in-app                                                                                                                                                             |
 | Fulfillment    | Minimal statuses only: confirmed → for_delivery → delivered → completed                                                                                                               |
+| Nest in Next   | Nest boots once per serverless instance via `packages/api/src/server.ts` (`ExpressAdapter`, `bodyParser: false`, global prefix `/api`). DI uses explicit tokens, not decorator metadata. |
+| Nest + webpack | Nest is bundled (not externalized). `@nestjs/websockets/socket-module` and `@nestjs/microservices/microservices-module` are aliased to an empty module because ALAKsan is HTTP-only. |
+| Dependencies   | Pinned to stable majors: TypeScript 5.9, Next 15, React 19, Nest 11, Jest 29, Vitest 3. Not the latest majors, so ts-jest, Serwist and Nest decorators stay supported. |
 
 ---
 
@@ -501,9 +515,9 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 4. **Voucher distribution on partial approval:** when a seller drops out and the order is recalculated, voucher use is recomputed (decided in principle; edge cases to test).
 5. **Legal and compliance:** local liquor-selling permits and ordinances, and Data Privacy Act registration, are the business owner's responsibility. Add legal copy (Terms, Privacy Notice, responsible-drinking notice) before launch.
 6. **Branding:** logo and final palette values are placeholders.
-7. **Nest inside Next.js (Iteration 0 spike):** confirm that Nest dependency injection works under Next's compiler (decorator metadata). If not, use explicit `@Inject(Token)` or build `packages/api` with `tsc` and import the compiled output. Record the result in the decision log.
-8. **Serwist and the Next.js bundler:** confirm that `@serwist/next` works with the bundler used for `next build` and `next dev` (it may require webpack). Record the result in the decision log.
-9. **pdfkit on Vercel:** confirm that font files are traced into the function bundle (`outputFileTracingIncludes`).
+7. **RESOLVED (Iteration 0).** Nest DI works inside Next. `packages/api/src/server.ts` creates the app with `ExpressAdapter` and `bodyParser: false`, the catch-all forwards the raw Node request, and every injected provider uses explicit `@Inject(TOKENS.*)` so nothing depends on emitted decorator metadata. Verified with a production build and a live `GET /api/health` (see 17).
+8. **RESOLVED (Iteration 0) for the webpack build.** `next build` runs on webpack (not Turbopack and not `next build --turbopack`), and `@serwist/next` bundles `src/app/sw.ts` to `public/sw.js`. The PWA stays disabled in dev. If the project ever moves to Turbopack builds, this must be re-checked.
+9. **pdfkit on Vercel:** still open. pdfkit is not installed yet; add `outputFileTracingIncludes` for its font files together with the PDF module (Iteration 5).
 
 ---
 
@@ -523,3 +537,36 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 - Keep emails, push, and in-app notifications automatic for every event in section 9.
 - If a requirement is in the OPEN list, ask before implementing.
 - When a decision changes, update this file in the same PR.
+
+---
+
+## 17. Implementation status (Iteration 0, backend role)
+
+Branch: `feature/0-backend-setup`. Owner: Backend Developer.
+
+### Done
+
+| Area | What exists |
+| ---- | ----------- |
+| Monorepo | npm workspaces (`apps/*`, `packages/*`), root `package.json` scripts, shared `tsconfig.base.json` (strict, decorators on) |
+| `packages/shared` | `money.ts` (integer centavos, half-up rounding, ₱ formatting), `pricing.ts` (commission, tax, delivery split, voucher-aware quotation totals), `installment.ts` (flat interest, 3/6/9/12 terms, last-installment remainder, start-anchored due dates, 3% one-time penalty) + 21 Vitest tests built on the vectors in 6.5 |
+| `packages/api` | Nest 11 skeleton: `AppModule`, `LibModule` (Supabase + mailer, injected by explicit `TOKENS`), `HealthModule` (`/health`, `/health/db`), `CronModule` (`/cron/installments` GET+POST), `AuthGuard`, `AdminGuard`, `CronSecretGuard`, `@CurrentUser()`, `env.ts`, `server.ts` (serverless bootstrap), `main.ts` (standalone :4000), Jest spec |
+| `apps/web` | Next 15 App Router skeleton: root layout, themed landing page (black/gold/yellow/red, 18+ notice), `manifest.ts`, Serwist `sw.ts` + `/offline` fallback, `pages/api/[...path].ts` catch-all (Nest, `bodyParser: false`), `lib/api.ts` client helper, `lib/supabase.ts` browser client, `vercel.json` (daily cron + `/sw.js` headers) |
+| Supabase | `supabase/migrations/20260101000000_init.sql`: `settings` (seeded with the 10 defaults), `profiles` (new-user trigger, 18+ check, RLS policies, indexes), four storage buckets |
+| Docs | `.env.example` with every variable from section 11, README with setup/scripts for the new stack, this status section |
+
+### Verified
+
+- `npm run test --workspace @alaksan/shared` → 21/21 pass.
+- `npm run test --workspace @alaksan/api` → 3/3 pass.
+- `npm run typecheck` → shared, api and web all pass.
+- `npm run build` → Next production build succeeds, including the Serwist service worker.
+- `next start` + live checks: `GET /api/health` → 200 with the injected service; `GET /api/health/db` → 503 (no Supabase env configured locally, as expected); `GET /api/cron/installments` → 503 (`CRON_SECRET` unset in production mode, as expected); unknown `/api/*` → 404; `/`, `/manifest.webmanifest`, `/sw.js` → 200.
+
+### Not done / next
+
+- Iteration 1: full schema + RLS + RPCs + storage policies, auth flows (register with 18+ birthdate, verification, recovery), profiles and route guards on the web side.
+- PWA icons are the placeholder SVG (PNG 192/512/maskable still to export); logo and palette remain placeholders (OPEN item 6).
+- `client/` is the legacy Vite prototype; port the homepage/product list into `apps/web`, then delete it.
+- `apply_installment_penalties` RPC is not deployed yet, so the cron job reports `skipped` until Iteration 7.
+- Vercel project, Supabase project and Gmail SMTP are not configured in this repo (owner credentials required).
