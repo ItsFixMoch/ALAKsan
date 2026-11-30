@@ -1,154 +1,236 @@
-import { BadgeCheck, ShieldAlert, Store, Wine } from 'lucide-react'
+import { QuotationSlip } from '@/components/quotation-slip'
 import Link from 'next/link'
 
-const highlights = [
+const facts = [
+  { label: 'Delivery, once per quotation', value: '₱60.00' },
+  { label: 'Commission on seller prices', value: '5%' },
+  { label: 'Installment terms', value: '3 · 6 · 9 · 12' },
+  { label: 'Delivery vouchers at sign-up', value: '10 free' },
+]
+
+const steps = [
   {
-    icon: Store,
-    title: 'Two ways to shop',
-    body: 'Curated house inventory from the Admin, plus bottles listed by verified sellers and approved before publishing.',
+    title: 'Build the quotation',
+    body: 'Add bottles from the house inventory and from any seller. Each seller price carries the 5% commission, and 12% tax is added once to the whole basket.',
   },
   {
-    icon: BadgeCheck,
-    title: 'Verified, 18+ only',
-    body: 'Every account passes email verification, a birthdate check, and an ID plus live selfie review before buying or selling.',
+    title: 'Each store answers',
+    body: 'A store accepts its own items and the stock is reserved, or rejects them with a reason. Forty-eight hours of silence and that request expires.',
   },
   {
-    icon: Wine,
-    title: 'Multi-seller quotations',
-    body: 'Build one quotation from several sellers, pay in full or by installment, and track each approval step.',
+    title: 'The admin closes it out',
+    body: 'Vouchers are reserved the moment you submit, then used only when the admin gives final approval. Rejections and cancellations return them.',
+  },
+  {
+    title: 'Pay, then track the delivery',
+    body: 'Cash on delivery for full payment, or upload proof for each installment. The order moves confirmed, for delivery, delivered, completed.',
   },
 ]
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-ink">
-      <header className="border-b border-ink-line">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-          <Link href="/" className="font-display text-2xl tracking-wide text-gold">
-            ALAK<span className="text-highlight">san</span>
-          </Link>
-          <nav className="flex items-center gap-6 text-sm text-white/70">
-            <Link href="#marketplace" className="hover:text-gold">
-              Marketplace
-            </Link>
-            <Link href="#sell" className="hover:text-gold">
-              Sell
-            </Link>
-            <span className="rounded-full border border-danger px-3 py-1 text-xs font-semibold text-danger">
-              18+ only
-            </span>
-          </nav>
-        </div>
-      </header>
-
-      <main>
-        <section className="mx-auto grid max-w-6xl gap-10 px-6 py-20 md:grid-cols-[1.2fr_1fr] md:items-center">
-          <div className="space-y-6">
-            <p className="text-xs uppercase tracking-[0.4em] text-gold">Philippines · Premium spirits</p>
-            <h1 className="font-display text-4xl leading-tight md:text-6xl">
-              A marketplace built for <span className="text-gold">responsible</span> liquor retail.
+    <main id="main">
+      {/* ---------------------------------------------------------------- Hero */}
+      <div className="shell">
+        <section className="hero" aria-labelledby="hero-title">
+          <div>
+            <p className="eyebrow">A liquor marketplace in the Philippines</p>
+            <h1 id="hero-title" className="hero-title">
+              A whole shelf,
+              <br />
+              one <em>quotation</em>.
             </h1>
-            <p className="max-w-xl text-base text-white/70">
-              Browse bottles from trusted sellers, request a quotation across multiple stores, and choose full payment or
-              installments. Every order is verified, approved, and recorded.
+            <p className="hero-lead">
+              Gather bottles from the house stock and from verified sellers, then send a single request. Every store
+              approves its own items before the admin closes the order — and you decide whether to pay in full or
+              across terms.
             </p>
-            <div className="flex flex-wrap items-center gap-4">
-              <Link
-                href="#marketplace"
-                className="rounded-full bg-gold px-7 py-3 text-sm font-semibold text-ink transition hover:bg-gold-soft"
-              >
-                Browse the marketplace
+            <div className="hero-actions">
+              <Link href="#how" className="btn btn-primary">
+                See how a request moves
               </Link>
-              <Link
-                href="#sell"
-                className="rounded-full border border-gold/60 px-7 py-3 text-sm font-semibold text-gold transition hover:border-gold"
-              >
-                Start selling
+              <Link href="#sell" className="btn btn-outline">
+                Sell your bottles
               </Link>
             </div>
-          </div>
 
-          <div className="rounded-3xl border border-ink-line bg-ink-soft p-8">
-            <div className="flex items-center gap-3 text-danger">
-              <ShieldAlert className="h-5 w-5" aria-hidden />
-              <p className="text-sm font-semibold uppercase tracking-widest">18+ notice</p>
-            </div>
-            <p className="mt-4 text-sm leading-relaxed text-white/70">
-              ALAKsan sells alcoholic beverages only to verified adults. Buyers must pass age verification (ID + live
-              selfie) and riders check IDs at handover. Drink responsibly.
-            </p>
-            <dl className="mt-8 grid grid-cols-2 gap-6 text-sm">
-              <div>
-                <dt className="text-white/50">Delivery</dt>
-                <dd className="mt-1 text-lg text-gold">₱60 · once per quotation</dd>
-              </div>
-              <div>
-                <dt className="text-white/50">Commission</dt>
-                <dd className="mt-1 text-lg text-gold">5% on user listings</dd>
-              </div>
-              <div>
-                <dt className="text-white/50">Installments</dt>
-                <dd className="mt-1 text-lg text-gold">3 · 6 · 9 · 12 terms</dd>
-              </div>
-              <div>
-                <dt className="text-white/50">Welcome</dt>
-                <dd className="mt-1 text-lg text-gold">10 free delivery vouchers</dd>
-              </div>
+            <dl className="fact-strip">
+              {facts.map((fact) => (
+                <div className="fact" key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
+              ))}
             </dl>
           </div>
-        </section>
 
-        <section id="marketplace" className="border-y border-ink-line bg-ink-soft/60">
-          <div className="mx-auto max-w-6xl px-6 py-16">
-            <h2 className="font-display text-2xl text-gold">How ALAKsan works</h2>
-            <div className="mt-8 grid gap-6 md:grid-cols-3">
-              {highlights.map(({ icon: Icon, title, body }) => (
-                <article key={title} className="rounded-2xl border border-ink-line bg-ink p-6">
-                  <Icon className="h-6 w-6 text-highlight" aria-hidden />
-                  <h3 className="mt-4 text-lg font-semibold text-white">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-white/65">{body}</p>
-                </article>
-              ))}
+          <QuotationSlip />
+        </section>
+      </div>
+
+      {/* ----------------------------------------------------------------- How */}
+      <section id="how" className="band" aria-labelledby="how-title">
+        <div className="shell band-body">
+          <div className="section-head">
+            <div>
+              <h2 id="how-title" className="section-title">
+                From basket to bottle, in four stops.
+              </h2>
+              <p className="section-note">
+                Nothing is reserved until a store accepts, and nothing is charged until the admin approves. A request
+                costs you nothing until then.
+              </p>
             </div>
-            <p className="mt-8 text-sm text-white/40">
-              Product browsing, cart, and checkout arrive with the inventory and quotation iterations.
+            <p className="section-note section-note-narrow">
+              Prices, stock and voucher balances are recalculated on the server before a request is accepted.
             </p>
           </div>
-        </section>
 
-        <section id="sell" className="mx-auto max-w-6xl px-6 py-16">
-          <div className="rounded-3xl border border-gold/30 bg-gradient-to-br from-ink-soft to-ink p-10">
-            <h2 className="font-display text-2xl text-gold">Sell your bottles</h2>
-            <ol className="mt-6 grid gap-4 text-sm text-white/70 md:grid-cols-4">
-              <li className="rounded-xl border border-ink-line p-4">
-                <span className="block text-xs uppercase tracking-widest text-gold">01</span>
-                Register and pass KYC
+          <ol className="steps">
+            {steps.map((step) => (
+              <li className="step" key={step.title}>
+                <div>
+                  <h3 className="step-title">{step.title}</h3>
+                  <p className="step-body">{step.body}</p>
+                </div>
               </li>
-              <li className="rounded-xl border border-ink-line p-4">
-                <span className="block text-xs uppercase tracking-widest text-gold">02</span>
-                Add a payout account
-              </li>
-              <li className="rounded-xl border border-ink-line p-4">
-                <span className="block text-xs uppercase tracking-widest text-gold">03</span>
-                Submit your listing
-              </li>
-              <li className="rounded-xl border border-ink-line p-4">
-                <span className="block text-xs uppercase tracking-widest text-gold">04</span>
-                Get paid after delivery
-              </li>
-            </ol>
-          </div>
-        </section>
-      </main>
-
-      <footer className="border-t border-ink-line px-6 py-8">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 text-xs text-white/40 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} ALAKsan. For adults 18 and older. Drink responsibly.</p>
-          <p>
-            API health: <Link className="text-gold hover:underline" href="/api/health">/api/health</Link>
-          </p>
+            ))}
+          </ol>
         </div>
-      </footer>
-    </div>
+      </section>
+
+      {/* ----------------------------------------------------------------- Pay */}
+      <section id="pay" className="band" aria-labelledby="pay-title">
+        <div className="shell band-body">
+          <h2 id="pay-title" className="section-title">
+            Pay once, or across terms.
+          </h2>
+          <p className="section-note">
+            Installments are online only. Interest is flat per frequency, so a longer plan costs the same rate as a
+            short one.
+          </p>
+
+          <div className="pay-grid">
+            <div className="pay-col">
+              <h3>Pay in full</h3>
+              <p>
+                Cash on delivery or an online transfer, confirmed by the admin. Delivery is charged once for the whole
+                quotation, however many stores it covers.
+              </p>
+              <ul className="pay-list">
+                <li>
+                  <span>Cash on delivery</span>
+                  <span>rider checks ID</span>
+                </li>
+                <li>
+                  <span>Online transfer</span>
+                  <span>proof uploaded</span>
+                </li>
+                <li>
+                  <span>Delivery split across stores</span>
+                  <span>₱60.00 once</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="pay-col">
+              <h3>Pay across terms</h3>
+              <p>
+                Three, six, nine or twelve installments, daily, weekly or monthly. The last installment absorbs the
+                rounding; a missed one adds a single 3% penalty.
+              </p>
+              <ul className="pay-list">
+                <li>
+                  <span>Sample total, 2 stores</span>
+                  <span>₱761.12</span>
+                </li>
+                <li>
+                  <span>Interest, 5% monthly</span>
+                  <span>+ ₱38.06</span>
+                </li>
+                <li>
+                  <span>Three months</span>
+                  <span>₱266.39 ×2 + ₱266.40</span>
+                </li>
+                <li>
+                  <span>One missed installment</span>
+                  <span>+ ₱7.99 once</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------------- Sell */}
+      <section id="sell" className="band" aria-labelledby="sell-title">
+        <div className="shell band-inner">
+          <div>
+            <h2 id="sell-title" className="section-title">
+              Your bottles, priced by you.
+            </h2>
+            <p className="section-note">
+              One account buys and sells. List a bottle, the admin reviews it, and the marketplace adds its commission
+              on top of your price — never underneath it.
+            </p>
+
+            <ul className="pay-list pay-list-lede">
+              <li>
+                <span>Verified sellers only</span>
+                <span>ID + live selfie</span>
+              </li>
+              <li>
+                <span>Payout account required</span>
+                <span>before the first listing</span>
+              </li>
+              <li>
+                <span>Paid after delivery</span>
+                <span>admin records it</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="split-band">
+            <p className="eyebrow">What the buyer sees</p>
+            <h3 className="section-title split-band-title">
+              You set ₱60. The shelf shows ₱63.
+            </h3>
+
+            <dl className="commission">
+              <div>
+                <dt>Your price</dt>
+                <dd>₱60.00</dd>
+              </div>
+              <div>
+                <dt>Commission, 5%</dt>
+                <dd>₱3.00</dd>
+              </div>
+              <div>
+                <dt>Buyer pays</dt>
+                <dd>₱63.00</dd>
+              </div>
+            </dl>
+
+            <p className="section-note">
+              You are paid your own price for every unit that ships. Tax and delivery are added to the buyer&apos;s
+              quotation, not deducted from your payout.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ----------------------------------------------------------------- Age */}
+      <section id="age" className="band" aria-labelledby="age-title">
+        <div className="shell band-tight">
+          <div className="age-notice">
+            <h2 id="age-title">Adults only, every time.</h2>
+            <p>
+              Accounts pass email verification and a birthdate check. Buyers complete an ID and live-selfie review, and
+              riders check ID at handover. Selling alcohol to minors is prohibited — drink responsibly.
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
   )
 }
