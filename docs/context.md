@@ -25,22 +25,24 @@
 
 ## 2. Tech stack
 
-| Layer                     | Choice                                                                                                                                                 |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Repo                      | **Monorepo**, one Git repo. The frontend and backend deploy together on **Vercel** (one Vercel project).                                               |
-| Frontend                  | **Vite + React (JavaScript, ESM)**, React Router, TanStack Query, React Hook Form + Zod, Tailwind CSS v4 (`@tailwindcss/vite`), lucide-react, date-fns |
-| Backend                   | **Node 22 + Express 5** (ESM), deployed as a single Vercel serverless function (`api/index.js`)                                                        |
-| Database / Auth / Storage | **Supabase** (Postgres + RLS + RPC functions, Auth, Storage)                                                                                           |
-| PWA                       | `vite-plugin-pwa` (`injectManifest`) + Workbox. Custom service worker at `client/src/sw.js`                                                            |
-| Offline storage           | **Dexie** (IndexedDB)                                                                                                                                  |
-| Email                     | **Nodemailer + Gmail SMTP** (a dedicated Gmail account with an App Password). Supabase Auth emails use the same SMTP as Custom SMTP.                   |
-| PDF                       | **pdfkit** (server side)                                                                                                                               |
-| Push                      | **web-push** (VAPID)                                                                                                                                   |
-| Face liveness             | **@mediapipe/tasks-vision** (browser-side Face Landmarker)                                                                                             |
-| Tests                     | **Vitest** (calc logic first)                                                                                                                          |
-| CI / project mgmt         | GitHub Projects (iterative), GitHub Issues and PRs                                                                                                     |
+| Layer                     | Choice                                                                                                                                      |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Language                  | **TypeScript** (strict) everywhere                                                                                                          |
+| Repo                      | **Monorepo** (npm workspaces): `apps/web`, `packages/api`, `packages/shared`. **One Vercel project** (Root Directory `apps/web`).           |
+| Frontend                  | **Next.js (App Router)**, TanStack Query, React Hook Form + Zod, Tailwind CSS v4, lucide-react, date-fns                                    |
+| Backend                   | **Nest.js** (Express adapter) in `packages/api`. Served by Next.js through the catch-all route `apps/web/src/pages/api/[...path].ts`.       |
+| Database / Auth / Storage | **Supabase** (Postgres + RLS + RPC functions, Auth, Storage)                                                                                |
+| PWA                       | **Serwist** (`@serwist/next`). Service worker source at `apps/web/src/app/sw.ts`.                                                           |
+| Offline storage           | **Dexie** (IndexedDB), client only                                                                                                          |
+| Email                     | **Nodemailer + Gmail SMTP** (a dedicated Gmail account with an App Password). Supabase Auth emails use the same SMTP as Custom SMTP.        |
+| PDF                       | **pdfkit** (server side)                                                                                                                    |
+| Push                      | **web-push** (VAPID)                                                                                                                        |
+| Face liveness             | **@mediapipe/tasks-vision** (browser-side Face Landmarker), client component only (`"use client"`, dynamic import)                          |
+| Scheduled jobs            | **Vercel Cron** calling `/api/cron/*`. `@nestjs/schedule` is NOT used (serverless).                                                         |
+| Tests                     | **Vitest** for `packages/shared` (calc logic first), **Jest** for Nest                                                                      |
+| CI / project mgmt         | GitHub Projects (iterative), GitHub Issues and PRs                                                                                          |
 
-> The earlier planning used Next.js and TypeScript. **That was replaced** by Vite + Express in JavaScript because the repo scaffold already existed that way. Business rules, schema, RLS, and RPC design are unchanged.
+> History: the earliest plan used Next.js + TypeScript. It was replaced by Vite + Express (JavaScript) because the repo scaffold existed that way. By team decision it is now **Next.js + Nest.js (TypeScript)** in one Vercel deployment. Business rules, schema, RLS, and RPC design are unchanged.
 
 ---
 
@@ -48,34 +50,39 @@
 
 ```
 ALAKsan/
-├─ api/
-│  └─ index.js              Vercel serverless entry (exports the Express app)
-├─ server/
-│  ├─ app.js                Express app (NO listen())
-│  ├─ dev.js                local server only (app.listen)
-│  ├─ routes/               health.js, cron.js, (more per module)
-│  ├─ middleware/           auth.js (requireAuth, requireAdmin)
-│  ├─ lib/                  supabase.js, mailer.js, (pdf, push later)
-│  └─ legacy-index.js       OLD root index.js, kept for reference; delete once ported
-├─ shared/
-│  └─ calc/                 money.js, pricing.js, installment.js (+ *.test.js)  ← pure JS, used by BOTH client and server
-├─ client/
-│  ├─ public/               logo.svg + generated PWA icons
-│  └─ src/
-│     ├─ lib/               supabase.js, api.js, offline/db.js
-│     ├─ pages/  features/  components/  hooks/
-│     ├─ sw.js              service worker
-│     ├─ main.jsx  App.jsx  index.css
-├─ supabase/                migrations/ (created by the Supabase CLI)
+├─ apps/
+│  └─ web/                          Next.js app (the ONLY deployed project)
+│     ├─ public/                    logo.svg + generated PWA icons
+│     ├─ src/
+│     │  ├─ app/                    App Router pages, layouts, manifest.ts, sw.ts
+│     │  ├─ pages/api/[...path].ts  catch-all: bootstraps Nest, forwards /api/*
+│     │  ├─ components/  features/  hooks/
+│     │  └─ lib/                    supabase.ts, api.ts, offline/db.ts
+│     ├─ next.config.ts             transpilePackages, Serwist, outputFileTracingIncludes
+│     └─ vercel.json                crons, headers
+├─ packages/
+│  ├─ api/                          Nest.js source (@alaksan/api)
+│  │  └─ src/
+│  │     ├─ index.ts                exports AppModule
+│  │     ├─ main.ts                 local standalone debug only (listen)
+│  │     ├─ app.module.ts
+│  │     ├─ common/                 guards (AuthGuard, AdminGuard), decorators
+│  │     ├─ modules/                health, cron, quotations, ... (one folder per module)
+│  │     └─ lib/                    supabase.ts, mailer.ts, (pdf, push later)
+│  └─ shared/                       (@alaksan/shared) pure TS
+│     └─ src/calc/                  money.ts, pricing.ts, installment.ts (+ *.test.ts)
+├─ supabase/                        migrations/ (created by the Supabase CLI)
 ├─ .env  .env.example  .gitignore
-├─ package.json  vercel.json  context.md  README.md
+├─ package.json  tsconfig.base.json  context.md  README.md
 ```
 
 Rules:
 
-- `shared/` may only import packages installed **in the root** `package.json` (for example `date-fns`).
-- Server code is ESM, so **imports need the `.js` extension**.
-- Only `VITE_*` variables reach the browser. Never expose `SUPABASE_SERVICE_ROLE_KEY`.
+- `packages/shared` is pure TypeScript with no framework imports. It is used by BOTH web and api.
+- `packages/shared` may only import packages installed in its own or the root `package.json` (for example `date-fns`).
+- `packages/api` is server only. **Never import `@alaksan/api` from client components.**
+- Only `NEXT_PUBLIC_*` variables reach the browser. Never expose `SUPABASE_SERVICE_ROLE_KEY`.
+- Every injected Nest provider must work under Next's compiler (see the DI spike in Iteration 0). If decorator metadata is unreliable, use explicit `@Inject(Token)` or build `packages/api` with `tsc`.
 
 ---
 
@@ -83,29 +90,31 @@ Rules:
 
 ```
 Browser / Installed PWA
- ├─ React UI ── Dexie (offline cache, cart, drafts, sync queue)
- ├─ Service Worker: app shell, image cache, push
+ ├─ React UI (Next.js) ── Dexie (offline cache, cart, drafts, sync queue)
+ ├─ Service Worker (Serwist): app shell, image cache, push
  └─ MediaPipe (liveness)
         │  (Supabase JS: auth, direct file uploads, RLS-protected reads)
         │  (fetch /api/*: business operations)
         ▼
-Vercel: static client (client/dist) + Express function (/api/*) + Cron
+Vercel (ONE project): Next.js app + /api catch-all → Nest.js + Cron
         ▼
 Supabase: Postgres (RLS + RPC) • Auth • Storage
 ```
 
 **Hard rules**
 
-1. **The server is the source of truth.** Price, tax, interest, penalty, voucher, and stock calculations are done server side. The client uses the same `shared/calc` only to _preview_.
+1. **The server is the source of truth.** Price, tax, interest, penalty, voucher, and stock calculations are done server side (Nest). The client uses the same `packages/shared` calc only to _preview_.
 2. **Money is integer centavos** in calc code and `numeric(12,2)` in the DB. **Never use floats.**
 3. **Critical multi-step operations are Postgres RPC functions** with row locks (`SELECT … FOR UPDATE`) so each runs in one transaction. Examples: seller accept (reserve stock), admin final approval (deduct stock, use vouchers, create transaction and installment plan), cancel, expire.
-4. **RLS is enabled on every table.** Users see only their own rows. Admin is checked through `profiles.role = 'admin'`. The Express service-role client bypasses RLS, so it must always verify the caller (`requireAuth`, `requireAdmin`) and ownership itself.
-5. **Files never go through Express.** Vercel limits request bodies to 4.5 MB. The browser uploads directly to Supabase Storage, and Express receives only the storage path.
-6. **Auth:** the client uses Supabase Auth directly (sign up, sign in, reset). `client/src/lib/api.js` sends the access token as `Authorization: Bearer`, and Express verifies it with `supabaseAdmin.auth.getUser(token)`.
-7. **Do not cache API responses in the service worker.** Offline data lives in Dexie. The SW navigation fallback must deny `/api/`.
+4. **RLS is enabled on every table.** Users see only their own rows. Admin is checked through `profiles.role = 'admin'`. The Nest service-role client bypasses RLS, so **every controller must be protected by `AuthGuard` (and `AdminGuard` where needed) and must verify ownership itself.**
+5. **Files never go through Nest.** Vercel limits request bodies to 4.5 MB. The browser uploads directly to Supabase Storage, and Nest receives only the storage path.
+6. **Auth:** the client uses Supabase Auth directly (sign up, sign in, reset). `apps/web/src/lib/api.ts` sends the access token as `Authorization: Bearer`, and the Nest `AuthGuard` verifies it with `supabaseAdmin.auth.getUser(token)`.
+7. **Do not cache API responses in the service worker.** Offline data lives in Dexie. The Serwist navigation fallback must deny `/api/`.
 8. **Quotation, Purchase Request, and Transaction are separate records.** Never merge them.
 9. **System Inventory and User Inventory are separate tables.** Never merge them. Browsing uses the `marketplace_listings` **view**.
 10. **Every state change that matters writes an `audit_logs` row and triggers its notifications automatically.**
+11. **No long-running or in-process scheduled work in Nest.** Use Vercel Cron endpoints. Keep them idempotent.
+12. **The catch-all route must set `bodyParser: false`**, otherwise Nest receives a broken body.
 
 **Git workflow:** `main` is production. Branches are `feature/<issue-no>-short-name`. Commits are `type(scope): message (#issue)`. PRs contain `Closes #<issue>`. `main` is protected (PR required). Each PR gets a Vercel preview URL.
 
@@ -345,12 +354,13 @@ Known limits: browser-side liveness can be spoofed (video replay), and there is 
 - `promos`, `notifications`, `push_subscriptions`, `email_logs`, `audit_logs`
 
 **Storage buckets**
-| Bucket | Visibility | Use |
-|---|---|---|
-| `product-images` | public | product photos |
-| `kyc-private` | private (signed URLs) | IDs and selfies |
-| `payment-proofs` | private | buyer proofs and payout proofs |
-| `quotation-pdfs` | private | generated PDFs |
+
+| Bucket           | Visibility            | Use                            |
+| ---------------- | --------------------- | ------------------------------ |
+| `product-images` | public                | product photos                 |
+| `kyc-private`    | private (signed URLs) | IDs and selfies                |
+| `payment-proofs` | private               | buyer proofs and payout proofs |
+| `quotation-pdfs` | private               | generated PDFs                 |
 
 ---
 
@@ -388,9 +398,9 @@ Notes:
 
 ## 10. PWA and offline
 
-- Manifest: name ALAKsan, `display: standalone`, background `#0a0a0a`, theme `#d4af37`, 192/512/maskable icons.
-- Service worker (`client/src/sw.js`): precache the app shell, SPA navigation fallback (denylist `/api/`), cache-first for public product images, `push` and `notificationclick` handlers, and a `SKIP_WAITING` message for the update flow.
-- The PWA is **disabled in dev**. Test with `npm run build`, then `npm run dev:api`, then `npm run preview`.
+- Manifest (`apps/web/src/app/manifest.ts`): name ALAKsan, `display: standalone`, background `#0a0a0a`, theme `#d4af37`, 192/512/maskable icons.
+- Service worker (source `apps/web/src/app/sw.ts`, built by Serwist to `apps/web/public/sw.js`): precache the app shell, navigation fallback (denylist `/api/`), cache-first for public product images, `push` and `notificationclick` handlers, and a `SKIP_WAITING` message for the update flow.
+- The PWA is **disabled in dev**. Test with `npm run build`, then `npm run start`.
 - Dexie tables: `cachedProducts`, `cart`, `draftListings`, `cachedQuotations`, `syncQueue`.
 - **Works offline:** browsing cached products, cart editing, sell-form drafts, and viewing cached quotations.
 - **Always requires internet:** quotation generation, purchase requests, approvals, payments, and KYC. Prices and stock are validated by the server.
@@ -400,34 +410,38 @@ Notes:
 
 ## 11. Environment variables
 
-Single `.env` at the repo root (never commit it; commit `.env.example`).
+Single `.env` at the repo root (never commit it; commit `.env.example`). For the web app, also link or copy the needed values into `apps/web/.env.local` if Next.js does not pick up the root file.
 
-| Variable                                  | Scope                   | Purpose                                                                   |
-| ----------------------------------------- | ----------------------- | ------------------------------------------------------------------------- |
-| VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY | browser                 | Supabase client                                                           |
-| VITE_VAPID_PUBLIC_KEY                     | browser                 | push subscription                                                         |
-| SUPABASE_URL, SUPABASE_ANON_KEY           | server                  | per-user RLS client                                                       |
-| SUPABASE_SERVICE_ROLE_KEY                 | **server only, secret** | admin client (bypasses RLS)                                               |
-| SMTP_HOST / PORT / USER / PASS / FROM     | server                  | Gmail SMTP (465, SSL, App Password)                                       |
-| VAPID_PUBLIC_KEY / PRIVATE_KEY / SUBJECT  | server                  | web push                                                                  |
-| CRON_SECRET                               | server                  | protects `/api/cron/*` (Vercel sends it as a Bearer token)                |
-| APP_URL                                   | server                  | links in emails (`http://localhost:5173` locally, the Vercel URL in prod) |
+| Variable                                                | Scope                   | Purpose                                                                   |
+| ------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------- |
+| NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY | browser                 | Supabase client                                                           |
+| NEXT_PUBLIC_VAPID_PUBLIC_KEY                            | browser                 | push subscription                                                         |
+| SUPABASE_URL, SUPABASE_ANON_KEY                         | server (Nest)           | per-user RLS client                                                       |
+| SUPABASE_SERVICE_ROLE_KEY                               | **server only, secret** | admin client (bypasses RLS)                                               |
+| SMTP_HOST / PORT / USER / PASS / FROM                   | server                  | Gmail SMTP (465, SSL, App Password)                                       |
+| VAPID_PUBLIC_KEY / PRIVATE_KEY / SUBJECT                | server                  | web push                                                                  |
+| CRON_SECRET                                             | server                  | protects `/api/cron/*` (Vercel sends it as a Bearer token)                |
+| APP_URL                                                 | server                  | links in emails (`http://localhost:3000` locally, the Vercel URL in prod) |
 
-Local dev: `node --env-file=.env` (Node ≥ 20.6). Production: set the same variables in Vercel → Settings → Environment Variables, with Node 22.x.
+Production: set the same variables in Vercel → Settings → Environment Variables, with Node 22.x.
 
 ---
 
 ## 12. Local development and deployment
 
 ```powershell
-npm install ; npm install --prefix client
-npm run dev        # API :3000 + web :5173 (Vite proxies /api to :3000)
-npm test           # Vitest (shared/calc)
-npm run build      # builds client/dist
+npm install
+npm run dev        # Next.js on :3000, Nest served at /api (one process)
+npm test           # Vitest (packages/shared) + Jest (packages/api)
+npm run build      # next build (apps/web)
+npm run start      # production server, use this to test the PWA
 ```
 
 - Health checks: `/api/health` and `/api/health/db`.
-- **Vercel:** one project, Framework "Other", root `./`. `vercel.json` sets the install and build commands, `outputDirectory: client/dist`, the `/api/*` rewrite to the Express function, the SPA fallback to `/index.html`, a no-cache header on `/sw.js`, and a daily cron `/api/cron/installments` at `0 0 * * *` (00:00 UTC = 08:00 PH).
+- **Vercel:** one project, Framework "Next.js", **Root Directory `apps/web`**, "Include source files outside of the Root Directory" **ON**, Node 22.x.
+- `apps/web/vercel.json` sets a daily cron `/api/cron/installments` at `0 0 * * *` (00:00 UTC = 08:00 PH) and a no-cache header on `/sw.js`.
+- `apps/web/next.config.ts`: `transpilePackages: ['@alaksan/api', '@alaksan/shared']`, the Serwist plugin, and `outputFileTracingIncludes` for pdfkit font files.
+- The catch-all handler `apps/web/src/pages/api/[...path].ts` must export `config = { api: { bodyParser: false, externalResolver: true } }` and cache the Nest app between requests.
 - After each deploy, add the Vercel URL to Supabase → Auth → URL Configuration (Site URL and Redirect URLs).
 - **Vercel Hobby is for non-commercial use and allows only daily crons.** A real liquor business needs Pro.
 
@@ -437,44 +451,45 @@ npm run build      # builds client/dist
 
 Board columns: **Backlog → Ready → In progress → In review → Done**, with views for **Current Iteration** (`iteration:@current`) and **Next Iteration** (`iteration:@next`). Custom fields: Module, Priority (P0 to P3), Estimate.
 
-| Iter | Goal                      | Main items                                                                                                                                                        |
-| ---- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 0    | Setup                     | Repo restructure, Express skeleton, Vite skeleton and theme, PWA, Supabase, SMTP, Vercel, shared calc + Vitest                                                    |
-| 1    | Foundation                | Full SQL schema + RLS + storage policies, auth (register with 18+ birthdate, login, email verification, password recovery), profiles, roles, route guards, layout |
-| 2    | KYC                       | ID upload, liveness (blink / left / right), admin review, ID-hash duplicate check                                                                                 |
-| 3    | Inventory                 | System inventory CRUD, user submissions, admin approval, `marketplace_listings`, payout account requirement                                                       |
-| 4    | Marketplace and cart      | Browse and search, product page, Dexie cart, payment account settings, welcome voucher pop-up                                                                     |
-| 5    | Quotation                 | Calc engine (`pricing.js`, `installment.js`) + tests, vouchers in calc, ref no., PDF, email                                                                       |
-| 6    | Purchase workflow         | Request, seller approval, buyer-decision flow, admin approval RPC, stock reservation, transactions, sub_orders                                                    |
-| 7    | Payments and installments | Proof upload, admin confirm, COD flow, schedules, cron, 3% penalty, reminders, seller payouts                                                                     |
-| 8    | Admin dashboard           | Reports, settings page (all editable values), monitoring                                                                                                          |
-| 9    | PWA polish                | Offline sync, push notifications, install prompt, update prompt                                                                                                   |
-| 10   | Hardening                 | RLS audit, rate limits, testing, deployment review                                                                                                                |
+| Iter | Goal                      | Main items                                                                                                                                                                  |
+| ---- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0    | Setup                     | Workspaces restructure, Next.js skeleton and theme, Nest skeleton in `packages/api`, **DI spike** (`/api/health` with an injected service), Serwist PWA, Supabase, SMTP, Vercel (root `apps/web`), `packages/shared` + Vitest |
+| 1    | Foundation                | Full SQL schema + RLS + storage policies, auth (register with 18+ birthdate, login, email verification, password recovery), profiles, roles, route guards, AuthGuard/AdminGuard, layout |
+| 2    | KYC                       | ID upload, liveness (blink / left / right), admin review, ID-hash duplicate check                                                                                           |
+| 3    | Inventory                 | System inventory CRUD, user submissions, admin approval, `marketplace_listings`, payout account requirement                                                                 |
+| 4    | Marketplace and cart      | Browse and search, product page, Dexie cart, payment account settings, welcome voucher pop-up                                                                               |
+| 5    | Quotation                 | Calc engine (`pricing.ts`, `installment.ts`) + tests, vouchers in calc, ref no., PDF, email                                                                                 |
+| 6    | Purchase workflow         | Request, seller approval, buyer-decision flow, admin approval RPC, stock reservation, transactions, sub_orders                                                              |
+| 7    | Payments and installments | Proof upload, admin confirm, COD flow, schedules, Vercel Cron, 3% penalty, reminders, seller payouts                                                                        |
+| 8    | Admin dashboard           | Reports, settings page (all editable values), monitoring                                                                                                                    |
+| 9    | PWA polish                | Offline sync, push notifications, install prompt, update prompt                                                                                                             |
+| 10   | Hardening                 | RLS audit, rate limits, testing, deployment review                                                                                                                          |
 
-**Status:** Iteration 0 setup instructions are written. Next is Iteration 1.
+**Status:** stack changed to Next.js + Nest.js (TypeScript). Iteration 0 must be redone for the new stack. Next is Iteration 0, then Iteration 1.
 
 ---
 
 ## 14. Decision log
 
-| Topic          | Decision                                                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| Stack          | Vite + React (JS) + Express 5 + Supabase, monorepo on Vercel (replaced the earlier Next.js plan)                                           |
-| Region and age | Philippines, PHP, 18+                                                                                                                      |
-| Verification   | ID upload + live selfie challenge + Admin review. Sellers need no extra business verification.                                             |
-| Commission     | 5% **added on top** of the seller's price (₱60 shows as ₱63). The seller keeps ₱60.                                                        |
-| Tax            | 12%, tax-exclusive, Admin-editable                                                                                                         |
-| Delivery       | ₱60 default (editable), once per quotation, split per store, global free-delivery promo kept                                               |
-| Vouchers       | 10 per new user (editable), pop-up on first login, one per store, no expiry                                                                |
-| Interest       | Flat, per frequency (daily/weekly/monthly), Admin-set. Terms 3/6/9/12.                                                                     |
-| Late penalty   | 3% of the installment, one-time                                                                                                            |
-| Approval       | Seller approves own items → Admin final approval. If a seller drops out, the buyer decides.                                                |
-| Stock          | Reserved at seller accept, deducted at admin approval, released on reject/cancel/expiry. Quotation never touches stock.                    |
-| Payments       | **Option A:** the platform collects online payments. COD is Full Payment only. The Admin records everything manually and pays sellers out. |
-| Riders         | Out of scope. Assumed to exist. No rider module.                                                                                           |
-| Email          | Gmail SMTP with a dedicated account and App Password                                                                                       |
-| Notifications  | Email + web push + in-app                                                                                                                  |
-| Fulfillment    | Minimal statuses only: confirmed → for_delivery → delivered → completed                                                                    |
+| Topic          | Decision                                                                                                                                                                              |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Stack          | **Next.js (App Router) + Nest.js, TypeScript**, npm-workspaces monorepo, **ONE Vercel deployment** (Nest served through a Next.js `/api` catch-all). Replaces Vite + Express (JS). Reason: team decision. |
+| Scheduled jobs | Vercel Cron endpoints, not `@nestjs/schedule` (serverless).                                                                                                                           |
+| Region and age | Philippines, PHP, 18+                                                                                                                                                                 |
+| Verification   | ID upload + live selfie challenge + Admin review. Sellers need no extra business verification.                                                                                        |
+| Commission     | 5% **added on top** of the seller's price (₱60 shows as ₱63). The seller keeps ₱60.                                                                                                   |
+| Tax            | 12%, tax-exclusive, Admin-editable                                                                                                                                                    |
+| Delivery       | ₱60 default (editable), once per quotation, split per store, global free-delivery promo kept                                                                                          |
+| Vouchers       | 10 per new user (editable), pop-up on first login, one per store, no expiry                                                                                                           |
+| Interest       | Flat, per frequency (daily/weekly/monthly), Admin-set. Terms 3/6/9/12.                                                                                                                |
+| Late penalty   | 3% of the installment, one-time                                                                                                                                                       |
+| Approval       | Seller approves own items → Admin final approval. If a seller drops out, the buyer decides.                                                                                           |
+| Stock          | Reserved at seller accept, deducted at admin approval, released on reject/cancel/expiry. Quotation never touches stock.                                                               |
+| Payments       | **Option A:** the platform collects online payments. COD is Full Payment only. The Admin records everything manually and pays sellers out.                                            |
+| Riders         | Out of scope. Assumed to exist. No rider module.                                                                                                                                      |
+| Email          | Gmail SMTP with a dedicated account and App Password                                                                                                                                  |
+| Notifications  | Email + web push + in-app                                                                                                                                                             |
+| Fulfillment    | Minimal statuses only: confirmed → for_delivery → delivered → completed                                                                                                               |
 
 ---
 
@@ -486,19 +501,24 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 4. **Voucher distribution on partial approval:** when a seller drops out and the order is recalculated, voucher use is recomputed (decided in principle; edge cases to test).
 5. **Legal and compliance:** local liquor-selling permits and ordinances, and Data Privacy Act registration, are the business owner's responsibility. Add legal copy (Terms, Privacy Notice, responsible-drinking notice) before launch.
 6. **Branding:** logo and final palette values are placeholders.
+7. **Nest inside Next.js (Iteration 0 spike):** confirm that Nest dependency injection works under Next's compiler (decorator metadata). If not, use explicit `@Inject(Token)` or build `packages/api` with `tsc` and import the compiled output. Record the result in the decision log.
+8. **Serwist and the Next.js bundler:** confirm that `@serwist/next` works with the bundler used for `next build` and `next dev` (it may require webpack). Record the result in the decision log.
+9. **pdfkit on Vercel:** confirm that font files are traced into the function bundle (`outputFileTracingIncludes`).
 
 ---
 
 ## 16. Instructions for AI assistants
 
-- Read this whole file before generating code. Use **JavaScript ESM**, Express 5, and Vite. **Do not introduce Next.js or TypeScript** unless the team changes the decision.
-- Follow the folder structure in section 3. Put shared math in `shared/calc` and **write Vitest tests first** using the vectors in section 6.5.
-- Never use floats for money. Use integer centavos in JS and `numeric(12,2)` in SQL.
+- Read this whole file before generating code. Use **TypeScript (strict)**, Next.js App Router, and Nest.js. **Do not reintroduce Vite or a standalone Express app.**
+- Follow the folder structure in section 3. Put shared math in `packages/shared` and **write Vitest tests first** using the vectors in section 6.5.
+- Never use floats for money. Use integer centavos in TypeScript and `numeric(12,2)` in SQL.
 - Any operation that changes stock, vouchers, transactions, or installments must be a **Postgres RPC** that runs atomically, never several separate client calls.
-- Never trust the client's prices or totals. Recompute on the server.
+- Never trust the client's prices or totals. Recompute in Nest.
+- Every Nest controller must use `AuthGuard` (and `AdminGuard` where needed) and verify ownership. The service-role client bypasses RLS.
+- Never use `@nestjs/schedule` or long-running background work. Use Vercel Cron endpoints and keep them idempotent.
 - Every new table needs **RLS policies** and an index plan. Every new migration goes in `supabase/migrations/`.
-- Never send files through Express. Use direct Supabase Storage uploads.
-- Never expose `SUPABASE_SERVICE_ROLE_KEY` or any non-`VITE_` variable to the client.
+- Never send files through Nest. Use direct Supabase Storage uploads.
+- Never expose `SUPABASE_SERVICE_ROLE_KEY` or any non-`NEXT_PUBLIC_` variable to the client. Client components must not import `@alaksan/api`.
 - Do not deduct stock or use vouchers when a quotation is generated.
 - Keep emails, push, and in-app notifications automatic for every event in section 9.
 - If a requirement is in the OPEN list, ask before implementing.
