@@ -239,8 +239,10 @@ Register → verify email → pass KYC → set payout account → submit product
 
 ### 7.2 Buying
 
+Visitors can browse before signing in. Buyers who log in build a multi-seller quotation, pick Full Payment or Installment, then submit a purchase request.
+
 ```
-Login (verified) → Browse → Cart (Dexie, works offline)
+Login (verified) → Browse → Cart (client only, preview)
 → Request Quotation (multi-product, multi-seller) → choose Full / Installment
 → Quotation generated: unique ref no., PDF download/print, auto-emailed   ← NO stock change, NO voucher used
 → Place Order = Purchase Request submitted (choose payment method: COD or Online; vouchers reserved)
@@ -507,6 +509,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 | Nest in Next   | Nest boots once per serverless instance via `packages/api/src/server.ts` (`ExpressAdapter`, `bodyParser: false`, global prefix `/api`). DI uses explicit tokens, not decorator metadata. |
 | Nest + webpack | Nest is bundled (not externalized). `@nestjs/websockets/socket-module` and `@nestjs/microservices/microservices-module` are aliased to an empty module because ALAKsan is HTTP-only. |
 | Dependencies   | Pinned to stable majors: TypeScript 5.9, Next 15, React 19, Nest 11, Jest 29, Vitest 3. Not the latest majors, so ts-jest, Serwist and Nest decorators stay supported. |
+| Landing page   | The homepage is now a buyer-facing storefront: promo carousel, swipe deck, product shelf, and a client slide-over cart. Quotations remain an Iteration 5 feature.                          |
 
 ---
 
@@ -555,7 +558,8 @@ Branch: `feature/0-backend-setup`. Owner: Backend Developer.
 | `packages/shared` | `money.ts` (integer centavos, half-up rounding, ₱ formatting), `pricing.ts` (commission, tax, delivery split, voucher-aware quotation totals), `installment.ts` (flat interest, 3/6/9/12 terms, last-installment remainder, start-anchored due dates, 3% one-time penalty) + 21 Vitest tests built on the vectors in 6.5 |
 | `packages/api` | Nest 11 skeleton: `AppModule`, `LibModule` (Supabase + mailer, injected by explicit `TOKENS`), `HealthModule` (`/health`, `/health/db`), `CronModule` (`/cron/installments` GET+POST), `AuthGuard`, `AdminGuard`, `CronSecretGuard`, `@CurrentUser()`, `env.ts`, `server.ts` (serverless bootstrap), `main.ts` (standalone :4000), Jest spec |
 | `apps/web` | Next 15 App Router skeleton: root layout, themed landing page (black/gold/yellow/red, 18+ notice), `manifest.ts`, Serwist `sw.ts` + `/offline` fallback, `pages/api/[...path].ts` catch-all (Nest, `bodyParser: false`), `lib/api.ts` client helper, `lib/supabase.ts` browser client, `vercel.json` (daily cron + `/sw.js` headers) |
-| Frontend design | `globals.css` design system (tokens, type scale, buttons, header/footer, slip, steps, payment columns, footer), Bodoni Moda + Instrument Sans via `next/font`, sticky header with a mobile sheet, skip link, visible focus, reduced-motion handling. Landing page rebuilt around a working quotation slip that prices the 6.5 sample with `@alaksan/shared` (full payment or 3/6/9/12 monthly); offline page restyled; real 192/512/maskable PNG icons + apple touch icon |
+| Frontend design | `globals.css` design system (tokens, type scale, buttons, header, cart drawer, promo carousel, shelf grid, swipe deck, footer), Bodoni Moda + Instrument Sans via `next/font`, sticky masthead, skip link, visible focus, reduced-motion handling. Landing page is now a buyer-facing storefront: promo carousel, swipe deck (right = add to cart, left = skip), product shelf grid with search/category filters, and a client slide-over cart. A quotation slip demo is no longer on the landing page; quotations remain an Iteration 5 feature. |
+| Storefront work | `apps/web/src/data/products.ts`, `store-provider.tsx`, `promo-carousel.tsx`, `product-shelf.tsx`, `swipe-deck.tsx`, `cart-button.tsx` added; `page.tsx`, `site-header.tsx`, `site-footer.tsx`, `globals.css` updated to the storefront. Cart is client only (localStorage key `alaksan.cart.v1`) and totals use `buildQuote` from `@alaksan/shared`. |
 | Supabase | `supabase/migrations/20260101000000_init.sql`: `settings` (seeded with the 10 defaults), `profiles` (new-user trigger, 18+ check, RLS policies, indexes), four storage buckets |
 | Docs | `.env.example` with every variable from section 11, README with setup/scripts for the new stack, this status section |
 

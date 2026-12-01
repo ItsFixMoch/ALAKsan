@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next'
 import { Bodoni_Moda, Instrument_Sans } from 'next/font/google'
 import { SiteFooter } from '@/components/site-footer'
 import { SiteHeader } from '@/components/site-header'
+import { StoreProvider } from '@/components/store-provider'
 import './globals.css'
 
 const display = Bodoni_Moda({
@@ -55,9 +56,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip-link" href="#main">
           Skip to content
         </a>
-        <SiteHeader />
-        {children}
-        <SiteFooter />
+        <StoreProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </StoreProvider>
+        {false && (
+          <div className="auth-ghost-yard" aria-hidden="true" />
+        )}
       </body>
     </html>
   )
