@@ -1,32 +1,26 @@
-@import 'tailwindcss';
-
-@theme {
-  --color-ink: #0a0a0a;
-  --color-ink-soft: #141414;
-  --color-ink-line: #2a2a2a;
-  --color-gold: #d4af37;
-  --color-gold-soft: #f0d97a;
-  --color-highlight: #ffd400;
-  --color-danger: #d92b2b;
-
-  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-display: 'Georgia', 'Times New Roman', serif;
+.auth-msg {
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.4;
 }
 
-@layer base {
-  html {
-    scroll-behavior: smooth;
-  }
+.auth-msg--error {
+  color: var(--color-danger-soft);
+  background-color: rgba(217, 43, 43, 0.08);
+  border: 1px solid rgba(217, 43, 43, 0.35);
+}
 
-  body {
-    background-color: var(--color-ink);
-    color: #f5f2ea;
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-  }
+.auth-msg--info {
+  color: var(--color-gold-soft);
+  background-color: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
 
-  ::selection {
-    background-color: var(--color-gold);
-    color: var(--color-ink);
-  }
+.drawer-note--preview {
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  text-align: center;
 }

@@ -239,8 +239,10 @@ Register → verify email → pass KYC → set payout account → submit product
 
 ### 7.2 Buying
 
+Visitors can browse before signing in. Buyers who log in build a multi-seller quotation, pick Full Payment or Installment, then submit a purchase request.
+
 ```
-Login (verified) → Browse → Cart (Dexie, works offline)
+Login (verified) → Browse → Cart (client only, preview)
 → Request Quotation (multi-product, multi-seller) → choose Full / Installment
 → Quotation generated: unique ref no., PDF download/print, auto-emailed   ← NO stock change, NO voucher used
 → Place Order = Purchase Request submitted (choose payment method: COD or Online; vouchers reserved)
@@ -408,6 +410,7 @@ Notes:
 ## 10. PWA and offline
 
 - Manifest (`apps/web/src/app/manifest.ts`): name ALAKsan, `display: standalone`, background `#0a0a0a`, theme `#d4af37`, 192/512/maskable icons.
+- Icons live in `apps/web/public/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) and are generated from `public/logo.svg` by `apps/web/scripts/generate-icons.mjs` (`npm run icons --workspace @alaksan/web`). Re-run it whenever the logo changes.
 - Service worker (source `apps/web/src/app/sw.ts`, built by Serwist to `apps/web/public/sw.js`): precache the app shell, navigation fallback (denylist `/api/`), cache-first for public product images, `push` and `notificationclick` handlers, and a `SKIP_WAITING` message for the update flow.
 - The PWA is **disabled in dev**. Test with `npm run build`, then `npm run start`.
 - Dexie tables: `cachedProducts`, `cart`, `draftListings`, `cachedQuotations`, `syncQueue`.
@@ -446,6 +449,7 @@ npm test           # Vitest (packages/shared) + Jest (packages/api)
 npm run typecheck  # strict tsc for shared, api and web
 npm run build      # next build (apps/web) + Serwist service worker
 npm run start      # production server, use this to test the PWA
+npm run icons --workspace @alaksan/web   # regenerate the PNG PWA icons from public/logo.svg
 ```
 
 - Health checks: `/api/health` and `/api/health/db`.
@@ -453,6 +457,7 @@ npm run start      # production server, use this to test the PWA
 - `apps/web/vercel.json` sets a daily cron `/api/cron/installments` at `0 0 * * *` (00:00 UTC = 08:00 PH) and a no-cache header on `/sw.js`.
 - `apps/web/next.config.ts`: `transpilePackages: ['@alaksan/api', '@alaksan/shared']`, the Serwist plugin, and `outputFileTracingIncludes` for pdfkit font files.
 - The catch-all handler `apps/web/src/pages/api/[...path].ts` must export `config = { api: { bodyParser: false, externalResolver: true } }` and cache the Nest app between requests.
+- **Frontend design system (Iteration 0):** one stylesheet (`apps/web/src/app/globals.css`) holds the tokens, layout primitives and component classes; pages use those classes instead of utility soup. Type is **Bodoni Moda** (display, from bottle-label didones) and **Instrument Sans** (UI, tabular figures for money). Tokens: ink `#0a0a0a`, ink-soft `#141414`, hairline `#2a2a2a`, gold `#d4af37`, gold-soft `#f0d97a`, highlight `#ffd400`, danger `#d92b2b`, plus `danger-soft #f2635c` for red text on black (the base red is only 3:1).
 - After each deploy, add the Vercel URL to Supabase → Auth → URL Configuration (Site URL and Redirect URLs).
 - **Vercel Hobby is for non-commercial use and allows only daily crons.** A real liquor business needs Pro.
 
@@ -504,6 +509,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 | Nest in Next   | Nest boots once per serverless instance via `packages/api/src/server.ts` (`ExpressAdapter`, `bodyParser: false`, global prefix `/api`). DI uses explicit tokens, not decorator metadata. |
 | Nest + webpack | Nest is bundled (not externalized). `@nestjs/websockets/socket-module` and `@nestjs/microservices/microservices-module` are aliased to an empty module because ALAKsan is HTTP-only. |
 | Dependencies   | Pinned to stable majors: TypeScript 5.9, Next 15, React 19, Nest 11, Jest 29, Vitest 3. Not the latest majors, so ts-jest, Serwist and Nest decorators stay supported. |
+| Landing page   | The homepage is now a buyer-facing storefront: promo carousel, swipe deck, product shelf, and a client slide-over cart. Quotations remain an Iteration 5 feature.                          |
 
 ---
 
@@ -514,7 +520,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 3. **Tax on payouts:** the seller payout is the seller's price × qty only. Tax handling and BIR/VAT compliance are a business and accounting decision.
 4. **Voucher distribution on partial approval:** when a seller drops out and the order is recalculated, voucher use is recomputed (decided in principle; edge cases to test).
 5. **Legal and compliance:** local liquor-selling permits and ordinances, and Data Privacy Act registration, are the business owner's responsibility. Add legal copy (Terms, Privacy Notice, responsible-drinking notice) before launch.
-6. **Branding:** logo and final palette values are placeholders.
+6. **Branding:** the logo is still the placeholder SVG and the final palette values are unconfirmed, but the design system (tokens, type, components) now lives in `apps/web/src/app/globals.css`; changing the tokens there updates the whole UI.
 7. **RESOLVED (Iteration 0).** Nest DI works inside Next. `packages/api/src/server.ts` creates the app with `ExpressAdapter` and `bodyParser: false`, the catch-all forwards the raw Node request, and every injected provider uses explicit `@Inject(TOKENS.*)` so nothing depends on emitted decorator metadata. Verified with a production build and a live `GET /api/health` (see 17).
 8. **RESOLVED (Iteration 0) for the webpack build.** `next build` runs on webpack (not Turbopack and not `next build --turbopack`), and `@serwist/next` bundles `src/app/sw.ts` to `public/sw.js`. The PWA stays disabled in dev. If the project ever moves to Turbopack builds, this must be re-checked.
 9. **pdfkit on Vercel:** still open. pdfkit is not installed yet; add `outputFileTracingIncludes` for its font files together with the PDF module (Iteration 5).
@@ -552,6 +558,8 @@ Branch: `feature/0-backend-setup`. Owner: Backend Developer.
 | `packages/shared` | `money.ts` (integer centavos, half-up rounding, ₱ formatting), `pricing.ts` (commission, tax, delivery split, voucher-aware quotation totals), `installment.ts` (flat interest, 3/6/9/12 terms, last-installment remainder, start-anchored due dates, 3% one-time penalty) + 21 Vitest tests built on the vectors in 6.5 |
 | `packages/api` | Nest 11 skeleton: `AppModule`, `LibModule` (Supabase + mailer, injected by explicit `TOKENS`), `HealthModule` (`/health`, `/health/db`), `CronModule` (`/cron/installments` GET+POST), `AuthGuard`, `AdminGuard`, `CronSecretGuard`, `@CurrentUser()`, `env.ts`, `server.ts` (serverless bootstrap), `main.ts` (standalone :4000), Jest spec |
 | `apps/web` | Next 15 App Router skeleton: root layout, themed landing page (black/gold/yellow/red, 18+ notice), `manifest.ts`, Serwist `sw.ts` + `/offline` fallback, `pages/api/[...path].ts` catch-all (Nest, `bodyParser: false`), `lib/api.ts` client helper, `lib/supabase.ts` browser client, `vercel.json` (daily cron + `/sw.js` headers) |
+| Frontend design | `globals.css` design system (tokens, type scale, buttons, header, cart drawer, promo carousel, shelf grid, swipe deck, footer), Bodoni Moda + Instrument Sans via `next/font`, sticky masthead, skip link, visible focus, reduced-motion handling. Landing page is now a buyer-facing storefront: promo carousel, swipe deck (right = add to cart, left = skip), product shelf grid with search/category filters, and a client slide-over cart. A quotation slip demo is no longer on the landing page; quotations remain an Iteration 5 feature. |
+| Storefront work | `apps/web/src/data/products.ts`, `store-provider.tsx`, `promo-carousel.tsx`, `product-shelf.tsx`, `swipe-deck.tsx`, `cart-button.tsx` added; `page.tsx`, `site-header.tsx`, `site-footer.tsx`, `globals.css` updated to the storefront. Cart is client only (localStorage key `alaksan.cart.v1`) and totals use `buildQuote` from `@alaksan/shared`. |
 | Supabase | `supabase/migrations/20260101000000_init.sql`: `settings` (seeded with the 10 defaults), `profiles` (new-user trigger, 18+ check, RLS policies, indexes), four storage buckets |
 | Docs | `.env.example` with every variable from section 11, README with setup/scripts for the new stack, this status section |
 
@@ -561,12 +569,14 @@ Branch: `feature/0-backend-setup`. Owner: Backend Developer.
 - `npm run test --workspace @alaksan/api` → 3/3 pass.
 - `npm run typecheck` → shared, api and web all pass.
 - `npm run build` → Next production build succeeds, including the Serwist service worker.
-- `next start` + live checks: `GET /api/health` → 200 with the injected service; `GET /api/health/db` → 503 (no Supabase env configured locally, as expected); `GET /api/cron/installments` → 503 (`CRON_SECRET` unset in production mode, as expected); unknown `/api/*` → 404; `/`, `/manifest.webmanifest`, `/sw.js` → 200.
+- `next start` + live checks: `GET /api/health` → 200 with the injected service; `GET /api/health/db` → 503 (no Supabase env configured locally, as expected); `GET /api/cron/installments` → 503 (`CRON_SECRET` unset in production mode, as expected); unknown `/api/*` → 404; `/`, `/manifest.webmanifest`, `/sw.js`, `/icons/icon-192.png`, `/icons/icon-maskable-512.png`, `/offline` → 200.
+- Layout measured in the browser at 360, 768 and 1280 px: no horizontal overflow, one column below 62rem and two columns above, header collapses to the menu button, slip toggle returns ₱799.18 / ₱266.39 / ₱38.06 / ₱7.99 for the 6.5 vector.
 
 ### Not done / next
 
 - Iteration 1: full schema + RLS + RPCs + storage policies, auth flows (register with 18+ birthdate, verification, recovery), profiles and route guards on the web side.
-- PWA icons are the placeholder SVG (PNG 192/512/maskable still to export); logo and palette remain placeholders (OPEN item 6).
+- PWA icons are real PNGs generated from the placeholder `logo.svg`; the logo itself and the final palette values are still placeholders (OPEN item 6).
+- Frontend routes beyond the landing and offline pages (auth, marketplace, cart, quotation builder) are still Iterations 1 to 4; the header links only to on-page sections until those routes exist.
 - `client/` is the legacy Vite prototype; port the homepage/product list into `apps/web`, then delete it.
 - `apply_installment_penalties` RPC is not deployed yet, so the cron job reports `skipped` until Iteration 7.
 - Vercel project, Supabase project and Gmail SMTP are not configured in this repo (owner credentials required).

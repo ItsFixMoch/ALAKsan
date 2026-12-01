@@ -2,20 +2,24 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'ALAKsan — Premium Liquor Marketplace',
+    id: '/',
+    name: 'ALAKsan — Liquor marketplace',
     short_name: 'ALAKsan',
     description:
-      'Buy and sell liquor from verified sellers across the Philippines. 18+ only. Drink responsibly.',
+      'One quotation across several sellers, approved store by store. Buy in full or on terms. Verified 18+ accounts only.',
     start_url: '/',
+    scope: '/',
     display: 'standalone',
     orientation: 'portrait',
     background_color: '#0a0a0a',
     theme_color: '#d4af37',
     lang: 'en-PH',
-    // TODO(Iteration 0/9): export PNG 192/512/maskable icons from this SVG.
+    dir: 'ltr',
+    categories: ['shopping', 'food'],
     icons: [
-      { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml' },
-      { src: '/logo.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'maskable' },
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+      { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
     ],
   }
 }

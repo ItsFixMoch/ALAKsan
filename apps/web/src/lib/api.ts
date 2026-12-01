@@ -1,5 +1,10 @@
-const API_URL = process.env.NEXT_PUBLIC_SUPABASE_URL
+const API_HOST = process.env.NEXT_PUBLIC_API_BASE_URL
 
+/**
+ * The browser client built from this repo only needs the browser path, because the
+ * app shell is served from the same origin as `/api/*` in production. Keep the fetch
+ * path on `/api/*`; only the host configuration for other runtimes lives in the env var.
+ */
 export class ApiError extends Error {
   readonly status: number
 
@@ -58,6 +63,3 @@ export interface ApiHealth {
 export function fetchApiHealth(): Promise<ApiHealth> {
   return apiFetch<ApiHealth>('health')
 }
-
-/** Guard against a misconfigured build: the browser client is null without a URL. */
-export const isSupabaseConfigured = Boolean(API_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY)
