@@ -2052,3 +2052,30 @@
     transition-duration: 0.001ms !important;
   }
 }
+
+.auth-msg {
+  margin-top: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.auth-msg--error {
+  color: var(--color-danger-soft);
+  background-color: rgba(217, 43, 43, 0.08);
+  border: 1px solid rgba(217, 43, 43, 0.35);
+}
+
+.auth-msg--info {
+  color: var(--color-gold-soft);
+  background-color: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.35);
+}
+
+.drawer-note--preview {
+  margin-top: 0.75rem;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  text-align: center;
+}

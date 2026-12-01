@@ -138,13 +138,12 @@ export function CartButton() {
                       <span>Total, cash or terms</span>
                       <span>{formatPeso(quote.totalCentavos)}</span>
                     </p>
+                    <p className="drawer-note drawer-note--preview">
+                      Preview prices — the server re-prices this when you submit a quotation.
+                    </p>
                     <a className="btn btn-primary drawer-cta" href="/login" onClick={() => setOpen(false)}>
                       Start checkout
                     </a>
-                    <p className="drawer-note">
-                      Stores approve their own bottles before a request is final. The server re-prices the whole
-                      quotation at that moment.
-                    </p>
                   </div>
                 ) : null}
               </div>
