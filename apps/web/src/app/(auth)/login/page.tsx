@@ -2,10 +2,46 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Eye, EyeOff } from 'lucide-react'
+import { Eye, EyeOff, Loader2 } from 'lucide-react'
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [message, setMessage] = useState<{ type: 'error' | 'info'; text: string } | null>(null)
+
+  function validEmail(value: string) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+  }
+
+  function onSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = event.currentTarget
+    const email = (form.elements.namedItem('email') as HTMLInputElement).value.trim()
+    const password = (form.elements.namedItem('password') as HTMLInputElement).value
+
+    if (!validEmail(email)) {
+      setMessage({ type: 'error', text: 'Enter a valid email address.' })
+      return
+    }
+    if (!password) {
+      setMessage({ type: 'error', text: 'Enter your password.' })
+      return
+    }
+    if (password.length < 8) {
+      setMessage({ type: 'error', text: 'Password must be at least 8 characters.' })
+      return
+    }
+
+    setSubmitting(true)
+    setMessage(null)
+    setTimeout(() => {
+      setSubmitting(false)
+      setMessage({
+        type: 'info',
+        text: 'Not wired yet — this demo shows the form flow. Log in will call the auth API when it lands.',
+      })
+    }, 1200)
+  }
 
   return (
     <main id="main" className="storefront">
@@ -25,14 +61,16 @@ export default function LoginPage() {
             New here? Register to build quotations, save your bottles, and claim your free delivery vouchers.
           </p>
 
-          <form className="auth-form" onSubmit={(event) => event.preventDefault()}>
+          <form className="auth-form" onSubmit={onSubmit} noValidate>
             <label className="auth-field">
               <span>Email</span>
               <input
+                name="email"
                 type="email"
                 autoComplete="email"
                 placeholder="you@example.com"
                 required
+                aria-invalid={message?.type === 'error' && !validEmail((document.querySelector('input[name="email"]') as HTMLInputElement)?.value ?? '') ? true : undefined}
               />
             </label>
 
@@ -40,6 +78,7 @@ export default function LoginPage() {
               <span>Password</span>
               <div className="auth-input-wrap">
                 <input
+                  name="password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   placeholder="Your password"
@@ -56,9 +95,20 @@ export default function LoginPage() {
               </div>
             </label>
 
-            <button type="submit" className="btn btn-primary auth-submit">
-              Log in
+            <button
+              type="submit"
+              className="btn btn-primary auth-submit"
+              disabled={submitting}
+              aria-busy={submitting}
+            >
+              {submitting ? <><Loader2 size={16} aria-hidden /> Signing in…</> : 'Log in'}
             </button>
+
+            {message ? (
+              <p className={`auth-msg auth-msg--${message.type}`} role="status">
+                {message.text}
+              </p>
+            ) : null}
 
             <p className="auth-forgot">
               <Link href="/reset-password" className="link-button">

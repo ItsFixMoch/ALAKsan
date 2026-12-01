@@ -159,6 +159,7 @@ export function SwipeDeck() {
               }}
               onPointerCancel={() => {
                 start.current = null
+                setOffset({ x: 0, y: 0 })
               }}
             >
               <Image
