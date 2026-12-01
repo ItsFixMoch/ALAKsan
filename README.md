@@ -43,6 +43,38 @@ client/             LEGACY Vite prototype (homepage/product list) — being port
 
 Health checks: `GET /api/health` and `GET /api/health/db`.
 
+## Backend smoke check
+
+The Nest API is served through the Next.js catch-all `apps/web/src/pages/api/[...path].ts`, which bootstraps the cached Nest handler from `packages/api/src/server.ts` (global prefix `/api`, `bodyParser: false`) and forwards every `/api/*` request to it.
+
+Local smoke check (run from the repo root, after `npm install`):
+
+```bash
+npm run build && npm run start   # or: npm run dev
+curl -s http://localhost:3000/api/health
+curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/api/health/db
+```
+
+Expected local results:
+
+- `GET /api/health` → `200` with `{"status":"ok","service":"alaksan-api",...}` (Nest boots through the catch-all).
+- `GET /api/health/db` → `200` once the database is reachable; `503` with `"Supabase is not configured: set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY"` while the local Supabase env vars are missing.
+- `GET /api/unknown` → `404` (Nest owns the 404, so the catch-all forwarding works).
+
+Deploy / local dev split (confirmed):
+
+- **Production (Vercel):** the serverless catch-all is the real production path — one Vercel project (Root Directory `apps/web`, source files outside the root on); crons via `vercel.json`.
+- **Local dev:** `npm run dev` (Next on :3000) serves `/api/*` through the same catch-all — the expected local flow.
+- **`npm run api:dev`:** standalone Nest debug server (`packages/api/src/main.ts`) on :4000 — debugging only, not the path used by the web app or Vercel.
+
+Minimum local setup for `/api/health/db` to pass:
+
+1. Apply the starter migration first: `supabase/migrations/20260101000000_init.sql` (creates the `settings` table the health check queries). Apply via the Supabase CLI (`supabase db push`) or the SQL editor.
+2. Set the smallest set of server env vars in `.env`: `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` (the health check uses the admin/service client).
+3. Re-run the smoke check; `GET /api/health/db` returns `200 {"status":"ok","database":"supabase","latencyMs":N}` when the migration is applied and the project is reachable.
+
+A live Supabase project (owner credentials) is required for the database check to go green.
+
 ## Backend notes
 
 - Nest receives raw requests: the catch-all sets `bodyParser: false`.
