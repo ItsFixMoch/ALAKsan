@@ -15,18 +15,24 @@ The stack, business rules, schema and conventions live in [`docs/context.md`](do
 ## Repository layout
 
 ```
-apps/web            Next.js (App Router) — the only deployed project
-packages/api        Nest.js API, served through apps/web/src/pages/api/[...path].ts
-packages/shared     Pure TypeScript calc engine (money, pricing, installments)
-supabase/migrations SQL schema for Supabase
-client/             LEGACY Vite prototype (homepage/product list) — being ported into apps/web
+src/                Single Next.js application (App Router) + Nest.js backend
+  app/              Next.js App Router pages, layouts, manifest.ts, sw.ts
+  components/       Shared UI components (header, footer, cart, shelf, swipe deck)
+  data/             Storefront sample data (products.ts)
+  lib/              Shared utilities: calc (money/pricing/installments), api.ts, supabase.ts
+  nest/             Nest.js backend — server-only, NOT imported by client components
+  tests/            Unit + integration specs
+public/            Static assets (logo.svg, icons/, images/)
+scripts/            Maintenance scripts (generate-icons.mjs)
+supabase/           SQL schema for Supabase
+docs/              context.md + architecture/api/deployment/development docs
 ```
 
 ## Setup
 
 1. Install Node.js 22 LTS from [nodejs.org](https://nodejs.org/).
 2. Copy `.env.example` to `.env` in the project root and fill in Supabase / SMTP / cron values.
-3. Run `npm install` in the project root (installs every workspace).
+3. Run `npm install` in the project root.
 4. Apply `supabase/migrations/*.sql` to your Supabase project (Supabase CLI or SQL editor).
 5. Start the app with `npm run dev` and open http://localhost:3000.
 
@@ -37,15 +43,14 @@ client/             LEGACY Vite prototype (homepage/product list) — being port
 | `npm run dev`       | Next.js on :3000; Nest is served at `/api/*` by the catch-all route  |
 | `npm run build`     | Production build (`next build`, plus the Serwist service worker)     |
 | `npm run start`     | Production server — use this to test the PWA                         |
-| `npm run api:dev`   | Nest alone on :4000 for backend debugging (`ts-node`)                |
 | `npm test`          | Vitest (calc engine) + Jest (Nest)                                   |
-| `npm run typecheck` | Strict TypeScript check of all three workspaces                      |
+| `npm run typecheck` | Strict TypeScript check of the whole app                             |
 
 Health checks: `GET /api/health` and `GET /api/health/db`.
 
 ## Backend smoke check
 
-The Nest API is served through the Next.js catch-all `apps/web/src/pages/api/[...path].ts`, which bootstraps the cached Nest handler from `packages/api/src/server.ts` (global prefix `/api`, `bodyParser: false`) and forwards every `/api/*` request to it.
+The Nest API is served through the Next.js catch-all Pages API route `src/pages/api/[...path].ts`, which bootstraps the cached Nest handler from `src/nest/server.ts` (global prefix `/api`, `bodyParser: false`) and forwards every `/api/*` request to it.
 
 Local smoke check (run from the repo root, after `npm install`):
 
@@ -63,9 +68,9 @@ Expected local results:
 
 Deploy / local dev split (confirmed):
 
-- **Production (Vercel):** the serverless catch-all is the real production path — one Vercel project (Root Directory `apps/web`, source files outside the root on); crons via `vercel.json`.
+- **Production (Vercel):** the serverless catch-all is the real production path — one Vercel project whose Root Directory is `.` (the repo root, no package subdirectory); crons via `vercel.json`.
 - **Local dev:** `npm run dev` (Next on :3000) serves `/api/*` through the same catch-all — the expected local flow.
-- **`npm run api:dev`:** standalone Nest debug server (`packages/api/src/main.ts`) on :4000 — debugging only, not the path used by the web app or Vercel.
+- **Standalone Nest debug server:** `npx ts-node src/nest/main.ts` on :4000 — debugging only, not the path used by the web app or Vercel.
 
 Minimum local setup for `/api/health/db` to pass:
 
@@ -79,6 +84,6 @@ A live Supabase project (owner credentials) is required for the database check t
 
 - Nest receives raw requests: the catch-all sets `bodyParser: false`.
 - Every controller must use `AuthGuard`, plus `AdminGuard` where needed. The service-role Supabase client bypasses RLS, so verify ownership in the service.
-- Money is integer centavos (`@alaksan/shared`) and `numeric(12,2)` in the database. Never floats.
+- Money is integer centavos (`src/lib/calc`) and `numeric(12,2)` in the database. Never floats.
 - Stock, voucher, transaction and installment changes belong in Postgres RPC functions, not in controller code.
 - Scheduled work is a Vercel Cron call to `/api/cron/*`, guarded by `CRON_SECRET`; never `@nestjs/schedule`.
