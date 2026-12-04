@@ -68,9 +68,9 @@ Expected local results:
 
 Deploy / local dev split (confirmed):
 
-- **Production (Vercel):** the serverless catch-all is the real production path — one Vercel project (Root Directory `apps/web`, source files outside the root on); crons via `vercel.json`.
+- **Production (Vercel):** the serverless catch-all is the real production path — one Vercel project whose Root Directory is `.` (the repo root, no package subdirectory); crons via `vercel.json`.
 - **Local dev:** `npm run dev` (Next on :3000) serves `/api/*` through the same catch-all — the expected local flow.
-- **`npm run api:dev`:** standalone Nest debug server (`packages/api/src/main.ts`) on :4000 — debugging only, not the path used by the web app or Vercel.
+- **Standalone Nest debug server:** `npx ts-node src/nest/main.ts` on :4000 — debugging only, not the path used by the web app or Vercel.
 
 Minimum local setup for `/api/health/db` to pass:
 

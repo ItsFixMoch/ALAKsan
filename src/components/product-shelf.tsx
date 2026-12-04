@@ -4,7 +4,7 @@ import { formatPeso } from '@/lib/calc'
 import { Plus, SearchX } from 'lucide-react'
 import Image from 'next/image'
 import { useMemo, useState } from 'react'
-import { categories, products, type Category } from '@/data/products'
+import { categories, products } from '@/data/products'
 import { useStore } from './store-provider'
 
 const filters = ['All', ...categories] as const

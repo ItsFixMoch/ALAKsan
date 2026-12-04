@@ -63,7 +63,7 @@ ALAKsan/
 │  ├─ components/                  shared UI (header, footer, cart, shelf, swipe deck)
 │  ├─ data/                        storefront sample data (products.ts)
 │  ├─ lib/                         shared utilities
-│  │  ├─ calc/                     @alaksan/shared equivalent: money.ts, pricing.ts, installment.ts (+ tests)
+│  │  ├─ calc/                     shared calc engine: money.ts, pricing.ts, installment.ts (+ tests)
 │  │  ├─ api.ts                    browser API client (fetch /api/*)
 │  │  └─ supabase.ts               browser Supabase client
 │  ├─ nest/                        Nest.js backend (server-only, NOT imported by client components)
@@ -92,13 +92,13 @@ ALAKsan/
 
 Rules:
 
-- `packages/shared` is pure TypeScript with no framework imports. It is used by BOTH web and api.
-- `packages/shared` may only import packages installed in its own or the root `package.json` (for example `date-fns`).
-- `packages/api` is server only. **Never import `@alaksan/api` from client components.**
+- `src/lib/calc` is pure TypeScript with no framework imports. It is used by BOTH the UI and the Nest API.
+- `src/lib/calc` may only import packages installed in the root `package.json` (for example `date-fns`).
+- `src/nest` is server only. **Never import it from client components.**
 - Only `NEXT_PUBLIC_*` variables reach the browser. Never expose `SUPABASE_SERVICE_ROLE_KEY`.
-- `apps/web` owns the only Next.js app; `client/` is the old Vite prototype and must not receive new work.
+- The repo root is the only Next.js app; there is no `apps/web` or `client/` prototype any more.
 - `supabase/migrations` is the only place schema changes live. Apply them with the Supabase CLI or the SQL editor.
-- Every injected Nest provider must work under Next's compiler (see the DI spike in Iteration 0). If decorator metadata is unreliable, use explicit `@Inject(Token)` or build `packages/api` with `tsc`.
+- Every injected Nest provider must work under Next's compiler (see the DI spike in Iteration 0). If decorator metadata is unreliable, use explicit `@Inject(Token)`.
 
 ---
 
@@ -119,12 +119,12 @@ Supabase: Postgres (RLS + RPC) • Auth • Storage
 
 **Hard rules**
 
-1. **The server is the source of truth.** Price, tax, interest, penalty, voucher, and stock calculations are done server side (Nest). The client uses the same `packages/shared` calc only to _preview_.
+1. **The server is the source of truth.** Price, tax, interest, penalty, voucher, and stock calculations are done server side (Nest). The client uses the same `src/lib/calc` only to _preview_.
 2. **Money is integer centavos** in calc code and `numeric(12,2)` in the DB. **Never use floats.**
 3. **Critical multi-step operations are Postgres RPC functions** with row locks (`SELECT … FOR UPDATE`) so each runs in one transaction. Examples: seller accept (reserve stock), admin final approval (deduct stock, use vouchers, create transaction and installment plan), cancel, expire.
 4. **RLS is enabled on every table.** Users see only their own rows. Admin is checked through `profiles.role = 'admin'`. The Nest service-role client bypasses RLS, so **every controller must be protected by `AuthGuard` (and `AdminGuard` where needed) and must verify ownership itself.**
 5. **Files never go through Nest.** Vercel limits request bodies to 4.5 MB. The browser uploads directly to Supabase Storage, and Nest receives only the storage path.
-6. **Auth:** the client uses Supabase Auth directly (sign up, sign in, reset). `apps/web/src/lib/api.ts` sends the access token as `Authorization: Bearer`, and the Nest `AuthGuard` verifies it with `supabaseAdmin.auth.getUser(token)`.
+6. **Auth:** the client uses Supabase Auth directly (sign up, sign in, reset). `src/lib/api.ts` sends the access token as `Authorization: Bearer`, and the Nest `AuthGuard` verifies it with `supabaseAdmin.auth.getUser(token)`.
 7. **Do not cache API responses in the service worker.** Offline data lives in Dexie. The Serwist navigation fallback must deny `/api/`.
 8. **Quotation, Purchase Request, and Transaction are separate records.** Never merge them.
 9. **System Inventory and User Inventory are separate tables.** Never merge them. Browsing uses the `marketplace_listings` **view**.
@@ -418,9 +418,9 @@ Notes:
 
 ## 10. PWA and offline
 
-- Manifest (`apps/web/src/app/manifest.ts`): name ALAKsan, `display: standalone`, background `#0a0a0a`, theme `#d4af37`, 192/512/maskable icons.
-- Icons live in `apps/web/public/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) and are generated from `public/logo.svg` by `apps/web/scripts/generate-icons.mjs` (`npm run icons`). Re-run it whenever the logo changes.
-- Service worker (source `apps/web/src/app/sw.ts`, built by Serwist to `apps/web/public/sw.js`): precache the app shell, navigation fallback (denylist `/api/`), cache-first for public product images, `push` and `notificationclick` handlers, and a `SKIP_WAITING` message for the update flow.
+- Manifest (`src/app/manifest.ts`): name ALAKsan, `display: standalone`, background `#0a0a0a`, theme `#d4af37`, 192/512/maskable icons.
+- Icons live in `public/icons/` (`icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) and are generated from `public/logo.svg` by `scripts/generate-icons.mjs` (`npm run icons`). Re-run it whenever the logo changes.
+- Service worker (source `src/app/sw.ts`, built by Serwist to `public/sw.js`): precache the app shell, navigation fallback (denylist `/api/`), cache-first for public product images, `push` and `notificationclick` handlers, and a `SKIP_WAITING` message for the update flow.
 - The PWA is **disabled in dev**. Test with `npm run build`, then `npm run start`.
 - Dexie tables: `cachedProducts`, `cart`, `draftListings`, `cachedQuotations`, `syncQueue`.
 - **Works offline:** browsing cached products, cart editing, sell-form drafts, and viewing cached quotations.
@@ -431,7 +431,7 @@ Notes:
 
 ## 11. Environment variables
 
-Single `.env` at the repo root (never commit it; commit `.env.example`). For the web app, also link or copy the needed values into `apps/web/.env.local` if Next.js does not pick up the root file.
+Single `.env` at the repo root (never commit it; commit `.env.example`). Next.js loads the root `.env` itself, so no per-app `.env.local` copy is needed.
 
 | Variable                                                | Scope                   | Purpose                                                                   |
 | ------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------- |
@@ -453,7 +453,7 @@ Production: set the same variables in Vercel → Settings → Environment Variab
 ```powershell
 npm install        # installs dependencies from the repo root
 npm run dev        # Next.js on :3000, Nest served at /api (one process)
-npm run api:dev    # Nest alone on :4000 (ts-node, backend debugging only)
+npx ts-node src/nest/main.ts   # Nest alone on :4000 (ts-node, backend debugging only)
 npm test           # Vitest (calc) + Jest (Nest)
 npm run typecheck  # strict tsc for the whole app
 npm run build      # next build + Serwist service worker
@@ -515,7 +515,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 | Email          | Gmail SMTP with a dedicated account and App Password                                                                                                                                  |
 | Notifications  | Email + web push + in-app                                                                                                                                                             |
 | Fulfillment    | Minimal statuses only: confirmed → for_delivery → delivered → completed                                                                                                               |
-| Nest in Next   | Nest boots once per serverless instance via `packages/api/src/server.ts` (`ExpressAdapter`, `bodyParser: false`, global prefix `/api`). DI uses explicit tokens, not decorator metadata. |
+| Nest in Next   | Nest boots once per serverless instance via `src/nest/server.ts` (`ExpressAdapter`, `bodyParser: false`, global prefix `/api`). DI uses explicit tokens, not decorator metadata. |
 | Nest + webpack | Nest is bundled (not externalized). `@nestjs/websockets/socket-module` and `@nestjs/microservices/microservices-module` are aliased to an empty module because ALAKsan is HTTP-only. |
 | Dependencies   | Pinned to stable majors: TypeScript 5.9, Next 15, React 19, Nest 11, Jest 29, Vitest 3. Not the latest majors, so ts-jest, Serwist and Nest decorators stay supported. |
 | Landing page   | The homepage is now a buyer-facing storefront: promo carousel, swipe deck, product shelf, and a client slide-over cart. Quotations remain an Iteration 5 feature.                          |
@@ -529,8 +529,8 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 3. **Tax on payouts:** the seller payout is the seller's price × qty only. Tax handling and BIR/VAT compliance are a business and accounting decision.
 4. **Voucher distribution on partial approval:** when a seller drops out and the order is recalculated, voucher use is recomputed (decided in principle; edge cases to test).
 5. **Legal and compliance:** local liquor-selling permits and ordinances, and Data Privacy Act registration, are the business owner's responsibility. Add legal copy (Terms, Privacy Notice, responsible-drinking notice) before launch.
-6. **Branding:** the logo is still the placeholder SVG and the final palette values are unconfirmed, but the design system (tokens, type, components) now lives in `apps/web/src/app/globals.css`; changing the tokens there updates the whole UI.
-7. **RESOLVED (Iteration 0).** Nest DI works inside Next. `packages/api/src/server.ts` creates the app with `ExpressAdapter` and `bodyParser: false`, the catch-all forwards the raw Node request, and every injected provider uses explicit `@Inject(TOKENS.*)` so nothing depends on emitted decorator metadata. Verified with a production build and a live `GET /api/health` (see 17).
+6. **Branding:** the logo is still the placeholder SVG and the final palette values are unconfirmed, but the design system (tokens, type, components) now lives in `src/app/globals.css`; changing the tokens there updates the whole UI.
+7. **RESOLVED (Iteration 0).** Nest DI works inside Next. `src/nest/server.ts` creates the app with `ExpressAdapter` and `bodyParser: false`, the catch-all forwards the raw Node request, and every injected provider uses explicit `@Inject(TOKENS.*)` so nothing depends on emitted decorator metadata. Verified with a production build and a live `GET /api/health` (see 17).
 8. **RESOLVED (Iteration 0) for the webpack build.** `next build` runs on webpack (not Turbopack and not `next build --turbopack`), and `@serwist/next` bundles `src/app/sw.ts` to `public/sw.js`. The PWA stays disabled in dev. If the project ever moves to Turbopack builds, this must be re-checked.
 9. **pdfkit on Vercel:** still open. pdfkit is not installed yet; add `outputFileTracingIncludes` for its font files together with the PDF module (Iteration 5).
 
@@ -539,7 +539,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 ## 16. Instructions for AI assistants
 
 - Read this whole file before generating code. Use **TypeScript (strict)**, Next.js App Router, and Nest.js. **Do not reintroduce Vite or a standalone Express app.**
-- Follow the folder structure in section 3. Put shared math in `packages/shared` and **write Vitest tests first** using the vectors in section 6.5.
+- Follow the folder structure in section 3. Put shared math in `src/lib/calc` and **write Vitest tests first** using the vectors in section 6.5.
 - Never use floats for money. Use integer centavos in TypeScript and `numeric(12,2)` in SQL.
 - Any operation that changes stock, vouchers, transactions, or installments must be a **Postgres RPC** that runs atomically, never several separate client calls.
 - Never trust the client's prices or totals. Recompute in Nest.
@@ -547,7 +547,7 @@ Board columns: **Backlog → Ready → In progress → In review → Done**, wit
 - Never use `@nestjs/schedule` or long-running background work. Use Vercel Cron endpoints and keep them idempotent.
 - Every new table needs **RLS policies** and an index plan. Every new migration goes in `supabase/migrations/`.
 - Never send files through Nest. Use direct Supabase Storage uploads.
-- Never expose `SUPABASE_SERVICE_ROLE_KEY` or any non-`NEXT_PUBLIC_` variable to the client. Client components must not import `@alaksan/api`.
+- Never expose `SUPABASE_SERVICE_ROLE_KEY` or any non-`NEXT_PUBLIC_` variable to the client. Client components must not import `src/nest`.
 - Do not deduct stock or use vouchers when a quotation is generated.
 - Keep emails, push, and in-app notifications automatic for every event in section 9.
 - If a requirement is in the OPEN list, ask before implementing.

@@ -28,7 +28,7 @@ export class AuthGuard implements CanActivate {
     const accessToken = header.slice(7).trim()
     if (!accessToken) throw new UnauthorizedException('Missing bearer token')
 
-    const { data, error } = await (this.supabase.admin.auth as any).getUser(accessToken)
+    const { data, error } = await this.supabase.admin.auth.getUser(accessToken)
     if (error || !data.user) throw new UnauthorizedException('Invalid or expired token')
 
     const { data: profile, error: profileError } = await this.supabase.admin
