@@ -14,11 +14,12 @@ build/
 coverage/
 *.tsbuildinfo
 next-env.d.ts
+src/nest/node_modules/
 
 # generated service worker (Serwist output)
-apps/web/public/sw.js
-apps/web/public/sw.js.map
-apps/web/public/swe-worker-*.js
+public/sw.js
+public/sw.js.map
+public/swe-worker-*.js
 
 # logs / os
 *.log
